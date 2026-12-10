@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eef1e8">
+  <title>节拍倒计时</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #eef1e8;
+      --ink: #132e27;
+      --subtle: #4f6359;
+      --rule: #bac9bc;
+      --lime: #dcf96a;
+      --orange: #c94526;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    ::selection { background: var(--lime); color: var(--ink); }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100svh;
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    .app {
+      width: min(100%, 37rem);
+      margin-inline: auto;
+      padding: max(clamp(1rem, 4svh, 2.6rem), env(safe-area-inset-top))
+        max(1.2rem, env(safe-area-inset-right))
+        max(1rem, env(safe-area-inset-bottom))
+        max(1.2rem, env(safe-area-inset-left));
+    }
+
+    h1 {
+      display: flex;
+      align-items: center;
+      gap: .65rem;
+      margin: 0;
+      padding-bottom: .75rem;
+      border-bottom: 1px solid var(--rule);
+      font-size: clamp(1.22rem, 4vw, 1.65rem);
+      font-weight: 780;
+      letter-spacing: -.025em;
+    }
+
+    .mark {
+      position: relative;
+      width: 1.32rem;
+      height: 1.32rem;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+    }
+
+    .mark::after {
+      position: absolute;
+      inset: .28rem;
+      border-radius: 50%;
+      background: var(--orange);
+      content: "";
+    }
+
+    .visualizer {
+      --elapsed: 0deg;
+      --beat: .48s;
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      width: min(100%, clamp(12rem, 53svh, 24rem));
+      aspect-ratio: 1;
+      margin: clamp(.55rem, 2svh, 1.45rem) auto;
+      place-items: center;
+      overflow: hidden;
+    }
+
+    .visualizer::before {
+      position: absolute;
+      inset: 4%;
+      border: 1px solid #b1c4b5;
+      border-radius: 50%;
+      content: "";
+    }
+
+    .ticks,
+    .position {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .tick {
+      position: absolute;
+      inset: 0;
+      transform: rotate(var(--angle));
+    }
+
+    .tick::before {
+      position: absolute;
+      top: 9%;
+      left: 50%;
+      width: 1.15%;
+      height: var(--length);
+      border-radius: 999px;
+      background: #6e8b78;
+      content: "";
+      transform: translateX(-50%) scaleY(.84);
+      transform-origin: center top;
+    }
+
+    .tick:nth-child(6n + 1)::before { background: #315a49; }
+    .tick:nth-child(n + 8):nth-child(-n + 18)::before { background: #b87a3f; }
+
+    .visualizer[data-playing] .tick::before {
+      animation: tick-pulse calc(var(--beat) * 2) cubic-bezier(.3, .65, .4, 1) infinite;
+      animation-delay: calc(var(--beat) * var(--phase));
+    }
+
+    @keyframes tick-pulse {
+      0%, 100% { transform: translateX(-50%) scaleY(.84); }
+      18% { transform: translateX(-50%) scaleY(1.26); }
+      41% { transform: translateX(-50%) scaleY(.72); }
+      62% { transform: translateX(-50%) scaleY(1.06); }
+    }
+
+    .position { transform: rotate(var(--elapsed)); }
+
+    .position::before {
+      position: absolute;
+      top: 4%;
+      left: 50%;
+      width: clamp(.55rem, 2.5%, .75rem);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--orange);
+      box-shadow: 0 0 0 .18rem var(--paper);
+      content: "";
+      transform: translate(-50%, -50%);
+    }
+
+    .session {
+      position: relative;
+      display: grid;
+      width: 47%;
+      aspect-ratio: 1;
+      place-content: center;
+      justify-items: center;
+      gap: .24rem;
+      padding: .6rem;
+      border: 1px solid #d2dfbb;
+      border-radius: 50%;
+      background: #e2eccd;
+      text-align: center;
+    }
+
+    .message {
+      margin: 0;
+      font-size: clamp(.72rem, 2.8vw, 1rem);
+      font-weight: 720;
+      line-height: 1.35;
+      text-wrap: balance;
+    }
+
+    .message[data-error] { color: #932e1b; }
+
+    .session[data-audio-error] {
+      width: 49%;
+      padding-inline: .4rem;
+    }
+
+    .time {
+      color: var(--subtle);
+      font-size: clamp(.68rem, 2vw, .8rem);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    #toggle {
+      display: flex;
+      width: 100%;
+      min-height: 3.4rem;
+      align-items: center;
+      justify-content: center;
+      gap: .65rem;
+      padding: .55rem 1rem;
+      border: 1px solid var(--ink);
+      border-radius: .72rem;
+      -webkit-appearance: none;
+      appearance: none;
+      background: var(--ink);
+      color: var(--lime);
+      cursor: pointer;
+      font: inherit;
+      font-size: 1.05rem;
+      font-weight: 750;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #toggle::before {
+      width: .74rem;
+      height: .82rem;
+      background: currentColor;
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+      content: "";
+    }
+
+    #toggle[data-running] { background: var(--lime); color: var(--ink); }
+    #toggle[data-running]::before { height: .74rem; border-radius: .12rem; clip-path: none; }
+    #toggle:active { translate: 0 1px; }
+    #toggle:focus-visible {
+      outline: 2px solid transparent;
+      outline-offset: -4px;
+      box-shadow: inset 0 0 0 3px currentColor;
+    }
+
+    .settings {
+      min-width: 0;
+      margin: .9rem 0 0;
+      padding: .5rem 0 0;
+      border: 0;
+      border-top: 1px solid var(--rule);
+    }
+
+    .settings legend {
+      padding: 0 .65rem 0 0;
+      font-size: .83rem;
+      font-weight: 760;
+    }
+
+    .field {
+      --range-color: #225c4d;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      color: var(--subtle);
+      font-size: .8rem;
+    }
+
+    .field + .field { --range-color: #9c3a22; }
+    .field label { cursor: pointer; }
+
+    .value {
+      color: var(--range-color);
+      font-size: .75rem;
+      white-space: nowrap;
+    }
+
+    .value span {
+      font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      font-size: 1.14rem;
+      font-weight: 700;
+    }
+
+    .slider {
+      --fill: 0%;
+      width: 100%;
+      height: 2.75rem;
+      grid-column: 1 / -1;
+      margin: 0;
+      border-radius: .4rem;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+      accent-color: var(--range-color);
+    }
+
+    .slider::-webkit-slider-runnable-track {
+      height: .235rem;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--range-color) var(--fill), var(--rule) var(--fill));
+    }
+
+    .slider::-moz-range-track {
+      height: .235rem;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--range-color) var(--fill), var(--rule) var(--fill));
+    }
+
+    .slider::-webkit-slider-thumb {
+      width: 1.28rem;
+      height: 1.28rem;
+      margin-top: -.52rem;
+      border: .15rem solid var(--paper);
+      border-radius: 50%;
+      appearance: none;
+      background: var(--range-color);
+      box-shadow: 0 0 0 1px var(--range-color);
+    }
+
+    .slider::-moz-range-thumb {
+      width: .98rem;
+      height: .98rem;
+      border: .15rem solid var(--paper);
+      border-radius: 50%;
+      background: var(--range-color);
+      box-shadow: 0 0 0 1px var(--range-color);
+    }
+
+    .slider:disabled { opacity: .55; cursor: default; }
+    .slider:focus-visible { outline: 2px solid #275d50; outline-offset: 3px; }
+
+    @media (max-width: 34rem) {
+      .visualizer { width: min(100%, clamp(11.5rem, 43svh, 20rem)); }
+    }
+
+    @media (min-width: 42rem) {
+      .range-fields {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 1.5rem;
+      }
+
+      .settings { margin-top: 1.3rem; }
+    }
+
+    @media (hover: hover) {
+      #toggle:hover { background: #20463b; }
+      #toggle[data-running]:hover { background: #d2ee60; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .visualizer[data-playing] .tick::before { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1><span class="mark" aria-hidden="true"></span>节拍倒计时</h1>
+    <form id="timer-form">
+      <div class="visualizer" id="visualizer">
+        <div class="ticks" id="ticks" aria-hidden="true"></div>
+        <div class="position" aria-hidden="true"></div>
+        <div class="session">
+          <p class="message" id="message" role="status">准备开始</p>
+          <span class="time" id="time" role="timer" hidden></span>
+        </div>
+      </div>
+      <button id="toggle" type="submit">开始计时</button>
+
+      <fieldset class="settings" id="settings">
+        <legend>随机时长</legend>
+        <div class="range-fields">
+          <div class="field">
+            <label for="minimum">最短时长</label>
+            <span class="value" aria-hidden="true"><span id="minimum-value">10</span> 秒</span>
+            <input class="slider" id="minimum" type="range" min="0" step="1">
+          </div>
+          <div class="field">
+            <label for="maximum">最长时长</label>
+            <span class="value" aria-hidden="true"><span id="maximum-value">60</span> 秒</span>
+            <input class="slider" id="maximum" type="range" min="0" step="1">
+          </div>
+        </div>
+      </fieldset>
+    </form>
+  </main>
+
+  <script>
+    const form = document.querySelector("#timer-form");
+    const toggle = document.querySelector("#toggle");
+    const settings = document.querySelector("#settings");
+    const minimumInput = document.querySelector("#minimum");
+    const maximumInput = document.querySelector("#maximum");
+    const visualizer = document.querySelector("#visualizer");
+    const timeDisplay = document.querySelector("#time");
+    const message = document.querySelector("#message");
+
+    const rangeKey = "beat-timer-range";
+    const defaultRange = { minimum: 10, maximum: 60 };
+    const savedRange = restoreRange();
+
+    // 滑块索引映射到秒数。常用短时长逐秒可调，较长区间采用更大的步进。
+    const durationSteps = new Set([savedRange.minimum, savedRange.maximum]);
+    for (const [first, last, step] of [[1, 90, 1], [95, 300, 5], [330, 900, 30], [960, 3600, 60]]) {
+      for (let seconds = first; seconds <= last; seconds += step) durationSteps.add(seconds);
+    }
+    const durations = [...durationSteps].sort((left, right) => left - right);
+
+    // 旋律以八分音符为步进，低音每四步换音，底鼓记录起拍索引。
+    // 数组中的音高使用 MIDI 编号，null 表示休止。
+    const tracks = [
+      {
+        name: "弹跳节拍",
+        bpm: 132,
+        wave: "triangle",
+        melody: [72, 76, null, 79, 76, null, 74, 76, 72, null, 69, 72, 74, null, 67, null],
+        bass: [48, 45, 41, 43],
+        kick: [0, 3, 4, 7, 8, 11, 12, 15],
+      },
+      {
+        name: "阳光旋律",
+        bpm: 116,
+        wave: "sine",
+        melody: [76, 79, 81, null, 79, 76, 74, null, 72, 76, 79, 84, 83, null, 79, 74],
+        bass: [48, 43, 45, 43],
+        kick: [0, 4, 8, 12, 14],
+      },
+      {
+        name: "复古舞步",
+        bpm: 146,
+        wave: "triangle",
+        melody: [69, null, 72, 76, 74, null, 76, 79, 77, 76, null, 72, 74, 71, 67, null],
+        bass: [45, 43, 41, 43],
+        kick: [0, 2, 4, 6, 8, 10, 12, 14],
+      },
+      {
+        name: "汽水派对",
+        bpm: 126,
+        wave: "sine",
+        melody: [
+          76, 79, null, 81, 79, null, 76, 74,
+          72, 76, 79, null, 74, 79, null, 83,
+          84, 79, null, 81, 79, 76, null, 74,
+          77, 76, 74, null, 71, 74, 79, null,
+        ],
+        bass: [48, 48, 41, 43, 48, 45, 41, 43],
+        kick: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 31],
+      },
+      {
+        name: "霓虹快跑",
+        bpm: 152,
+        wave: "triangle",
+        melody: [
+          74, 78, 81, 86, null, 83, 81, 78,
+          76, 81, 85, 88, null, 85, 81, null,
+          86, 81, 78, 74, 79, null, 83, 86,
+          85, 83, 81, 76, 78, 76, 73, null,
+        ],
+        bass: [50, 47, 45, 45, 50, 43, 45, 45],
+        kick: [0, 3, 4, 6, 8, 11, 12, 15, 16, 19, 20, 22, 24, 27, 28, 30, 31],
+      },
+      {
+        name: "夏日跳拍",
+        bpm: 120,
+        wave: "triangle",
+        melody: [
+          null, 71, 74, null, 76, null, 74, 71,
+          null, 72, 76, 79, null, 78, null, 74,
+          79, null, 78, 74, 76, null, 74, 71,
+          72, null, 76, 79, 78, null, 74, null,
+        ],
+        bass: [43, 43, 48, 50, 43, 40, 48, 50],
+        kick: [0, 3, 6, 8, 11, 12, 15, 16, 19, 22, 24, 27, 28, 31],
+      },
+    ];
+
+    // 当前轮次持有截止时间、音频节点和亮屏锁，异步结果按轮次归属处理。
+    let currentRun;
+    let audio;
+    let lastSignal;
+    let cueBuffer;
+    const trackBuffers = new Map();
+
+    function showMessage(text, error = false) {
+      message.textContent = text;
+      message.toggleAttribute("data-error", error);
+      message.parentElement.toggleAttribute("data-audio-error", error);
+    }
+
+    function saveRange() {
+      const minimum = durations[minimumInput.valueAsNumber];
+      const maximum = durations[maximumInput.valueAsNumber];
+      try {
+        localStorage.setItem(rangeKey, JSON.stringify({ minimum, maximum }));
+      } catch (error) {
+        console.info("无法保存时长设置", error);
+      }
+    }
+
+    function restoreRange() {
+      try {
+        const range = JSON.parse(localStorage.getItem(rangeKey));
+        if (range) {
+          const { minimum, maximum } = range;
+          if (Number.isInteger(minimum) && Number.isInteger(maximum)
+            && minimum >= 1 && minimum <= maximum && maximum <= 3600) {
+            return range;
+          }
+        }
+      } catch (error) {
+        console.info("无法读取时长设置", error);
+      }
+      return defaultRange;
+    }
+
+    function updateSlider(input) {
+      const index = input.valueAsNumber;
+      const seconds = durations[index];
+      document.querySelector("#" + input.id + "-value").textContent = seconds;
+      input.setAttribute("aria-valuetext", seconds + " 秒");
+      input.style.setProperty("--fill", (index / (durations.length - 1) * 100) + "%");
+    }
+
+    function formatTime(seconds) {
+      const minutes = Math.floor(seconds / 60);
+      const remainder = seconds % 60;
+      return String(minutes).padStart(2, "0") + ":" + String(remainder).padStart(2, "0");
+    }
+
+    function showTime(seconds) {
+      const text = "剩余 " + formatTime(seconds);
+      if (timeDisplay.textContent !== text) {
+        timeDisplay.textContent = text;
+        timeDisplay.setAttribute("aria-label", "剩余 " + seconds + " 秒");
+      }
+    }
+
+    function updateTimer(run) {
+      const remaining = Math.max(0, run.deadline - Date.now());
+      if (remaining === 0) {
+        finish(run);
+        return;
+      }
+      showTime(Math.ceil(remaining / 1000));
+      visualizer.style.setProperty("--elapsed", Math.max(0, 1 - remaining / run.duration) * 360 + "deg");
+    }
+
+    async function keepScreenOn(run) {
+      if (!navigator.wakeLock || document.hidden || run.wakeLock || run.requestingWakeLock) return;
+
+      run.requestingWakeLock = true;
+      try {
+        const lock = await navigator.wakeLock.request("screen");
+        if (currentRun !== run || document.hidden) {
+          await lock.release();
+          return;
+        }
+        run.wakeLock = lock;
+        lock.addEventListener("release", () => { run.wakeLock = null; }, { once: true });
+      } catch (error) {
+        console.info("无法保持屏幕常亮", error);
+      } finally {
+        run.requestingWakeLock = false;
+      }
+    }
+
+    function finish(run, manually = false) {
+      const seconds = Math.max(0, Math.ceil((run.deadline - Date.now()) / 1000));
+      currentRun = null;
+      clearInterval(run.interval);
+      run.wakeLock?.release().catch(error => console.info("无法释放亮屏锁", error));
+
+      const stoppedEarly = manually && seconds > 0;
+      showTime(stoppedEarly ? seconds : 0);
+      if (!stoppedEarly) visualizer.style.setProperty("--elapsed", "360deg");
+      visualizer.removeAttribute("data-playing");
+      settings.disabled = false;
+      toggle.removeAttribute("data-running");
+      toggle.textContent = "再来一次";
+      endSound(run, stoppedEarly);
+      if (run.audioFailed) {
+        showMessage(stoppedEarly ? "计时已停止，提示音不可用。" : "计时结束，提示音不可用。", true);
+      } else {
+        showMessage(stoppedEarly ? "已停止" : "时间到");
+      }
+    }
+
+    // 用短包络生成旋律、低音、鼓和铃声，避免突变造成爆音。
+    function tone(context, time, frequency, duration, volume, wave = "sine", lastFrequency = frequency) {
+      const oscillator = context.createOscillator();
+      const envelope = context.createGain();
+      oscillator.type = wave;
+      oscillator.frequency.setValueAtTime(frequency, time);
+      oscillator.frequency.exponentialRampToValueAtTime(lastFrequency, time + duration * .85);
+      envelope.gain.setValueAtTime(0, time);
+      envelope.gain.linearRampToValueAtTime(volume, time + .008);
+      envelope.gain.exponentialRampToValueAtTime(.0001, time + duration);
+      oscillator.connect(envelope).connect(context.destination);
+      oscillator.start(time);
+      oscillator.stop(time + duration);
+    }
+
+    function frequency(note) {
+      return 440 * 2 ** ((note - 69) / 12);
+    }
+
+    function renderTrack(track) {
+      const step = 30 / track.bpm;
+      const sampleRate = 44100;
+      const context = new OfflineAudioContext(1, Math.round(track.melody.length * step * sampleRate), sampleRate);
+      const noise = context.createBuffer(1, Math.ceil(sampleRate * .095), sampleRate);
+      const samples = noise.getChannelData(0);
+      for (let index = 0; index < samples.length; index++) {
+        samples[index] = Math.random() * 2 - 1;
+      }
+
+      track.melody.forEach((note, index) => {
+        const time = index * step;
+        if (note !== null) tone(context, time, frequency(note), step * .85, .135, track.wave);
+        if (index % 2 === 0) {
+          tone(context, time, frequency(track.bass[Math.floor(index / 4)]), step * .78, .15, "triangle");
+        }
+        if (track.kick.includes(index)) tone(context, time, 135, .14, .29, "sine", 43);
+
+        const backbeat = index % 4 === 2;
+        const duration = backbeat ? .09 : .04;
+        const hit = context.createBufferSource();
+        const filter = context.createBiquadFilter();
+        const envelope = context.createGain();
+        hit.buffer = noise;
+        filter.type = "highpass";
+        filter.frequency.value = backbeat ? 1600 : 7300;
+        envelope.gain.setValueAtTime(backbeat ? .12 : .054, time);
+        envelope.gain.exponentialRampToValueAtTime(.0001, time + duration);
+        hit.connect(filter).connect(envelope).connect(context.destination);
+        hit.start(time);
+        hit.stop(time + duration);
+      });
+
+      return context.startRendering();
+    }
+
+    function renderCue(context) {
+      const sampleRate = 44100;
+      const buffer = context.createBuffer(1, sampleRate / 2, sampleRate);
+      const samples = buffer.getChannelData(0);
+      // 同步生成短铃声，第一轮刚启动就停止时也能播放。
+      for (const [note, start, duration] of [[79, 0, .17], [84, .13, .32]]) {
+        const offset = Math.round(start * sampleRate);
+        const length = Math.round(duration * sampleRate);
+        const angularFrequency = 2 * Math.PI * frequency(note);
+        for (let index = 0; index < length; index++) {
+          const time = index / sampleRate;
+          const envelope = Math.min(time / .008, 1) * (1 - index / length) ** 2;
+          const phase = time * angularFrequency;
+          samples[offset + index] += .28 * envelope * (Math.sin(phase) + .26 * Math.sin(2 * phase));
+        }
+      }
+      return buffer;
+    }
+
+    function makeSource(buffer, output) {
+      const source = audio.createBufferSource();
+      source.buffer = buffer;
+      source.connect(output);
+      return source;
+    }
+
+    function playCue(buffer, time) {
+      lastSignal?.stop();
+      const signal = makeSource(buffer, audio.destination);
+      signal.addEventListener("ended", () => {
+        if (lastSignal === signal) lastSignal = null;
+      }, { once: true });
+      signal.start(time);
+      lastSignal = signal;
+    }
+
+    // 在用户点击时激活音频。完整的循环和提示音用音频时钟排程，可独立于界面刷新。
+    async function startSound(run, track) {
+      try {
+        const AudioEngine = window.AudioContext || window.webkitAudioContext;
+        if (!audio) audio = new AudioEngine();
+        lastSignal?.stop();
+        if (!cueBuffer) cueBuffer = renderCue(audio);
+        await audio.resume();
+        if (currentRun !== run) return;
+
+        if (!trackBuffers.has(track)) trackBuffers.set(track, await renderTrack(track));
+        if (currentRun !== run) return;
+
+        const remaining = (run.deadline - Date.now()) / 1000;
+        if (remaining <= .04) return;
+
+        const start = audio.currentTime + .005;
+        const endAt = start + remaining;
+        const output = audio.createGain();
+        output.gain.setValueAtTime(1, endAt - .035);
+        output.gain.linearRampToValueAtTime(0, endAt);
+        output.connect(audio.destination);
+        const music = makeSource(trackBuffers.get(track), output);
+        music.loop = true;
+        music.addEventListener("ended", () => output.disconnect(), { once: true });
+        music.start(start);
+        music.stop(endAt);
+        run.sound = { endAt, music, output };
+        playCue(cueBuffer, endAt);
+        visualizer.style.setProperty("--beat", (60 / track.bpm) + "s");
+        visualizer.setAttribute("data-playing", "");
+        showMessage(track.name);
+      } catch (error) {
+        console.warn("无法播放倒计时声音", error);
+        run.audioFailed = true;
+        if (currentRun === run) showMessage("声音无法播放，倒计时仍在进行。", true);
+      }
+    }
+
+    function endSound(run, manually) {
+      if (!audio) return;
+
+      const now = audio.currentTime;
+      const sound = run.sound;
+      // 主动停止，或设备休眠后音频时钟落后于实际时间时，改为立即播提示音。
+      if (sound && (manually || sound.endAt - now > .15) && now < sound.endAt) {
+        const fadeEnd = Math.min(now + .025, sound.endAt);
+        sound.output.gain.cancelScheduledValues(now);
+        sound.output.gain.setValueAtTime(1, now);
+        sound.output.gain.linearRampToValueAtTime(0, fadeEnd);
+        sound.music.stop(fadeEnd);
+        playCue(cueBuffer, fadeEnd);
+      } else if (!sound && cueBuffer) {
+        playCue(cueBuffer, now + .005);
+      }
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      if (currentRun) {
+        finish(currentRun, true);
+        return;
+      }
+      saveRange();
+
+      const min = durations[minimumInput.valueAsNumber];
+      const max = durations[maximumInput.valueAsNumber];
+      // 最短和最长都纳入随机抽取，相同时使用固定时长。
+      const duration = (min + Math.floor(Math.random() * (max - min + 1))) * 1000;
+      const track = tracks[Math.floor(Math.random() * tracks.length)];
+      const run = { duration, deadline: Date.now() + duration };
+      currentRun = run;
+      settings.disabled = true;
+      toggle.setAttribute("data-running", "");
+      toggle.textContent = "停止计时";
+      timeDisplay.hidden = false;
+      showMessage("计时中");
+      updateTimer(run);
+      run.interval = setInterval(() => updateTimer(run), 50);
+      void startSound(run, track);
+      void keepScreenOn(run);
+    });
+
+    for (const input of [minimumInput, maximumInput]) {
+      input.max = durations.length - 1;
+      input.value = durations.indexOf(savedRange[input.id]);
+      updateSlider(input);
+    }
+
+    settings.addEventListener("input", event => {
+      const input = event.target;
+      // 两端相遇时允许固定时长，拖动其中一端不改变另一端。
+      if (minimumInput.valueAsNumber > maximumInput.valueAsNumber) {
+        input.value = input === minimumInput ? maximumInput.value : minimumInput.value;
+      }
+      updateSlider(input);
+    });
+    settings.addEventListener("change", saveRange);
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+
+      const run = currentRun;
+      if (run) {
+        updateTimer(run);
+        if (currentRun === run) void keepScreenOn(run);
+      }
+      if (audio && audio.state !== "running" && (currentRun || lastSignal)) {
+        audio.resume().catch(error => console.info("无法恢复倒计时声音", error));
+      }
+    });
+
+    // 固定刻度在播放时沿周向依次收放，橙色游标用同一轮计时的进度定位。
+    const ticks = document.querySelector("#ticks");
+    const tickCount = 72;
+    const tickGroup = document.createDocumentFragment();
+    for (let index = 0; index < tickCount; index++) {
+      const tick = document.createElement("span");
+      const angle = index / tickCount * 2 * Math.PI;
+      const length = 6 + 10 * (1 + Math.cos(angle * 3 - .75)) / 2;
+      tick.className = "tick";
+      tick.style.setProperty("--angle", (index / tickCount * 360) + "deg");
+      tick.style.setProperty("--length", length + "%");
+      tick.style.setProperty("--phase", (-index / tickCount * 6).toFixed(2));
+      tickGroup.append(tick);
+    }
+    ticks.append(tickGroup);
+  </script>
+</body>
+</html>
