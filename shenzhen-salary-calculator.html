@@ -1,0 +1,1175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>深圳工资税后计算器 · 五险一金 + 累计预扣个税</title>
+<style>
+  /* ============ 设计变量 ============ */
+  :root{
+    --bg:#f4f5f7;
+    --panel:#ffffff;
+    --ink:#111827;
+    --ink-2:#4b5563;
+    --ink-3:#8b93a1;
+    --line:#e6e8ec;
+    --line-2:#eef0f3;
+    --accent:#0f766e;      /* 主色：深松绿，财务工具气质 */
+    --accent-soft:#e7f4f2;
+    --tax:#c2410c;         /* 个税：砖橙 */
+    --social:#2563eb;      /* 社保：蓝 */
+    --fund:#7c3aed;        /* 公积金：紫 */
+    --net:#0f766e;         /* 到手：绿 */
+    --radius:16px;
+    --shadow:0 1px 2px rgba(17,24,39,.04),0 8px 24px -12px rgba(17,24,39,.12);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:
+      radial-gradient(1200px 500px at 8% -8%, #e9f4f2 0%, rgba(233,244,242,0) 60%),
+      radial-gradient(900px 420px at 100% 0%, #f0eefb 0%, rgba(240,238,251,0) 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    font-size:14px;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+    padding:32px 28px 72px;
+  }
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum";}
+  .hide{display:none !important}
+
+  /* ============ 页头 ============ */
+  .head{max-width:1340px;margin:0 auto 22px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  .head h1{margin:0 0 6px;font-size:26px;letter-spacing:-.4px;font-weight:650}
+  .head h1 span{color:var(--accent)}
+  .head p{margin:0;color:var(--ink-2);font-size:13px}
+  .badge{
+    display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;
+    background:#fff;border:1px solid var(--line);box-shadow:var(--shadow);
+    font-size:12px;color:var(--ink-2);white-space:nowrap
+  }
+  .badge i{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px #22c55e22;display:block}
+  .head-tags{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+  #verBadge{font-variant-numeric:tabular-nums;gap:6px}
+
+  /* ============ 布局 ============ */
+  .layout{max-width:1340px;margin:0 auto;display:grid;grid-template-columns:412px minmax(0,1fr);gap:20px;align-items:start}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .panel-hd{padding:16px 20px;border-bottom:1px solid var(--line-2);display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .panel-hd h2{margin:0;font-size:14px;font-weight:650;letter-spacing:.2px}
+  .panel-hd .hint{font-size:11.5px;color:var(--ink-3)}
+
+  /* ============ 表单 ============ */
+  .form-body{padding:18px 20px 20px;display:flex;flex-direction:column;gap:16px}
+  .field{display:flex;flex-direction:column;gap:7px}
+  .field label{font-size:12.5px;color:var(--ink-2);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .field label em{font-style:normal;color:var(--ink-3);font-size:11px}
+  .input-wrap{position:relative;display:flex;align-items:center}
+  .input-wrap .unit{position:absolute;right:12px;font-size:12px;color:var(--ink-3);pointer-events:none}
+  input[type=number],input[type=text],select{
+    width:100%;height:42px;padding:0 44px 0 13px;border:1px solid var(--line);border-radius:10px;
+    background:#fbfcfc;color:var(--ink);font-size:14.5px;font-weight:550;font-variant-numeric:tabular-nums;
+    transition:border-color .15s,box-shadow .15s,background .15s;appearance:none;
+  }
+  input:disabled{background:#f4f5f7;color:var(--ink-3)}
+  select{padding-right:34px;background-image:url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%238b93a1' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;font-weight:500}
+  input:focus,select:focus{outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3.5px var(--accent-soft)}
+  input[type=number]::-webkit-inner-spin-button{opacity:0}
+  .row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-2);cursor:pointer;user-select:none}
+  .check input{width:15px;height:15px;accent-color:var(--accent);cursor:pointer;margin:0}
+
+  /* 模式切换 */
+  .seg{display:inline-flex;background:#f1f3f5;border-radius:9px;padding:2px;gap:2px}
+  .seg button{
+    border:0;background:transparent;font:inherit;font-size:11.5px;padding:5px 11px;border-radius:7px;
+    color:var(--ink-2);cursor:pointer;transition:background .15s,color .15s,box-shadow .15s;white-space:nowrap
+  }
+  .seg button[aria-pressed="true"]{background:#fff;color:var(--accent);font-weight:650;box-shadow:0 1px 3px rgba(17,24,39,.13)}
+
+  /* 逐月工资配置 */
+  .salary-panel{display:flex;flex-direction:column;gap:11px;padding:13px;border:1px solid var(--line-2);border-radius:12px;background:#fafbfb}
+  .month-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+  .month-cell{display:flex;flex-direction:column;gap:3px}
+  .month-cell span{font-size:10px;color:var(--ink-3);letter-spacing:.2px}
+  .month-cell input{height:33px;padding:0 7px;font-size:12.5px;text-align:right;border-radius:8px;font-weight:600}
+  .month-cell input:focus{background:#fff}
+  .quick{display:grid;grid-template-columns:auto 44px auto 44px 1fr auto;gap:6px;align-items:center;font-size:11px;color:var(--ink-3)}
+  .quick input{height:31px;padding:0 7px;font-size:12px;border-radius:8px;text-align:center;font-weight:550}
+  .quick button{
+    height:31px;border-radius:8px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);
+    font-size:11.5px;font-weight:650;cursor:pointer;padding:0 11px;white-space:nowrap;transition:background .15s
+  }
+  .quick button:hover{background:#d5ece7}
+  .quick button.ghost{background:#fff;border-color:var(--line);color:var(--ink-2)}
+  .quick button.ghost:hover{background:#f4f5f7}
+
+  .divider{height:1px;background:var(--line-2);margin:2px 0}
+  .sec-title{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--ink-3);text-transform:uppercase}
+
+  details.adv{border:1px solid var(--line-2);border-radius:12px;background:#fafbfb;overflow:hidden}
+  details.adv>summary{
+    list-style:none;cursor:pointer;padding:12px 14px;font-size:12.5px;color:var(--ink-2);
+    display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:550
+  }
+  details.adv>summary::-webkit-details-marker{display:none}
+  details.adv>summary::after{content:"";width:7px;height:7px;border-right:1.6px solid var(--ink-3);border-bottom:1.6px solid var(--ink-3);transform:rotate(45deg);transition:transform .2s;margin-top:-3px}
+  details.adv[open]>summary::after{transform:rotate(-135deg);margin-top:3px}
+  .adv-body{padding:4px 14px 14px;display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .adv-body .field label{font-size:11.5px}
+  .adv-body input{height:36px;font-size:13px;padding-right:32px}
+  .adv-body .full{grid-column:1/-1}
+
+  /* ============ 结果区 ============ */
+  .result{display:flex;flex-direction:column;gap:20px;min-width:0}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 17px 15px;position:relative;overflow:hidden}
+  .kpi::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--k,var(--accent));opacity:.85}
+  .kpi .k{font-size:11.5px;color:var(--ink-3);letter-spacing:.3px;margin-bottom:7px;display:flex;align-items:center;gap:6px}
+  .kpi .v{font-size:23px;font-weight:650;letter-spacing:-.6px;color:var(--k,var(--ink))}
+  .kpi .v small{font-size:12.5px;font-weight:500;color:var(--ink-3);margin-left:2px;letter-spacing:0}
+  .kpi .s{font-size:11.5px;color:var(--ink-3);margin-top:5px}
+  .kpi.hero{background:linear-gradient(160deg,#0f766e 0%,#0b5c56 100%);border-color:#0b5c56}
+  .kpi.hero .k{color:#a7d8d2}.kpi.hero .v{color:#fff}.kpi.hero .v small{color:#a7d8d2}.kpi.hero .s{color:#a7d8d2}
+  .kpi.hero::after{display:none}
+
+  /* 图表 */
+  .chart-wrap{padding:18px 20px 10px}
+  .chart{display:flex;align-items:flex-end;gap:clamp(6px,1.4vw,16px);height:190px;padding-top:8px}
+  .bar-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:5px;position:relative}
+  .bar-stack{display:flex;flex-direction:column;justify-content:flex-end;height:100%;border-radius:6px 6px 3px 3px;overflow:hidden;background:transparent}
+  .bar-stack>i{display:block;width:100%;transition:height .35s cubic-bezier(.22,1,.36,1)}
+  .seg-net{background:linear-gradient(180deg,#12a99b,#0f8b80)}
+  .seg-tax{background:linear-gradient(180deg,#f97316,#ea580c)}
+  .seg-social{background:linear-gradient(180deg,#8b9cf7,#6b7fef)}
+  .bar-col .tip{
+    position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%) scale(.96);
+    background:#111827;color:#fff;font-size:11px;padding:6px 9px;border-radius:7px;white-space:nowrap;
+    opacity:0;pointer-events:none;transition:opacity .14s,transform .14s;z-index:5;line-height:1.5
+  }
+  .bar-col:hover .tip{opacity:1;transform:translateX(-50%) scale(1)}
+  .bar-col .m{text-align:center;font-size:10.5px;color:var(--ink-3);margin-top:2px}
+  .legend{display:flex;gap:16px;padding:10px 20px 16px;font-size:11.5px;color:var(--ink-2);flex-wrap:wrap}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .legend i{width:9px;height:9px;border-radius:3px;display:block}
+
+  /* 表格 */
+  .table-wrap{overflow-x:auto;padding:0 4px 6px}
+  table{width:100%;border-collapse:collapse;font-size:12.8px}
+  thead th{
+    text-align:right;font-weight:600;color:var(--ink-3);font-size:11.5px;letter-spacing:.2px;
+    padding:11px 12px;border-bottom:1px solid var(--line);white-space:nowrap;background:#fbfcfc
+  }
+  thead th:first-child{text-align:left;border-radius:10px 0 0 0}
+  thead th:last-child{border-radius:0 10px 0 0}
+  tbody td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line-2);white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+  tbody td:first-child{text-align:left;color:var(--ink);font-weight:550}
+  tbody tr:hover td{background:#fafbfb}
+  tbody tr.jump td{background:#fff8f3}
+  tbody tr.jump td:first-child::after{content:"跳档";font-size:10px;color:#fff;background:var(--tax);border-radius:20px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+  tbody tr.chg td:first-child::after{content:"调薪";font-size:10px;color:#fff;background:var(--social);border-radius:20px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+  tfoot td{padding:12px;text-align:right;font-weight:650;color:var(--ink);border-top:1.5px solid var(--line);background:#fbfcfc;font-variant-numeric:tabular-nums}
+  tfoot td:first-child{text-align:left;border-radius:0 0 0 10px}
+  tfoot td:last-child{border-radius:0 0 10px 0}
+  .c-tax{color:var(--tax);font-weight:600}
+  .c-net{color:var(--net);font-weight:650}
+  .c-social{color:var(--social)}
+
+  /* 五险一金明细 */
+  .ins-table td:first-child{font-weight:500}
+  .ins-table .muted{color:var(--ink-3)}
+
+  /* 全年总览 */
+  .sum-table td:nth-child(2){font-weight:650;color:var(--ink);font-size:13px}
+  .sum-table td:nth-child(3){color:var(--ink-3)}
+  .sum-table th:last-child,.sum-table td:last-child{text-align:left;white-space:normal;min-width:220px;font-size:11.8px;color:var(--ink-3)}
+  .sum-table tr.hl td{background:#f2fbf9}
+  .sum-table tr.hl td:nth-child(2){color:var(--net);font-weight:700}
+  .pill{display:inline-block;font-size:10px;font-weight:650;padding:1px 7px;border-radius:20px;margin-right:5px;vertical-align:1px}
+  .pill.own{background:#e7f4f2;color:#0f766e}
+
+  .note{padding:14px 20px 18px;font-size:11.8px;color:var(--ink-3);line-height:1.75;border-top:1px solid var(--line-2)}
+  .note b{color:var(--ink-2);font-weight:650}
+  .warn{margin:0 20px 16px;padding:11px 13px;border-radius:10px;background:#fff8ed;border:1px solid #fde3c2;color:#92400e;font-size:12px;line-height:1.6}
+  .warn.hide{display:none}
+
+  .hint-line{font-size:11px;line-height:1.6;color:var(--ink-3);margin-top:-4px}
+
+  /* 年终奖对比 */
+  .bonus-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:18px 20px 6px}
+  .bonus-card{border:1px solid var(--line);border-radius:13px;padding:15px 16px;background:#fbfcfc;position:relative}
+  .bonus-card.best{border-color:#0f766e;background:linear-gradient(170deg,#f2fbf9,#fff);box-shadow:0 0 0 1px #0f766e22}
+  .bonus-card .bc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:11px}
+  .bonus-card .bc-title{font-size:13px;font-weight:650;color:var(--ink)}
+  .bonus-card .bc-tag{font-size:10.5px;font-weight:650;color:#fff;background:#0f766e;border-radius:20px;padding:2px 9px;letter-spacing:.2px}
+  .bonus-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:4px 0;font-size:12.5px;color:var(--ink-3)}
+  .bonus-row b{font-size:14.5px;color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
+  .bonus-row b.hot{color:var(--tax)}
+  .bonus-row b.good{color:var(--net)}
+  .bonus-note{padding:0 20px 4px}
+  .bonus-alert{margin:8px 20px 14px;padding:11px 13px;border-radius:10px;background:#fff1f0;border:1px solid #ffd6d1;color:#b42318;font-size:12px;line-height:1.65}
+  .bonus-alert b{color:#912018}
+  .bonus-empty{margin:6px 20px 18px;padding:22px;text-align:center;color:var(--ink-3);font-size:12.5px;background:#fbfcfc;border:1px dashed var(--line);border-radius:12px}
+
+  @media (max-width:1120px){
+    .layout{grid-template-columns:1fr}
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    body{padding:20px 14px 56px}
+  }
+  @media (max-width:520px){
+    .row-2,.adv-body,.bonus-grid{grid-template-columns:1fr}
+    .month-grid{grid-template-columns:repeat(3,1fr)}
+    .kpi .v{font-size:20px}
+    .head h1{font-size:21px}
+  }
+</style>
+</head>
+<body>
+
+<div class="head">
+  <div>
+    <h1>深圳工资 <span>税后</span> 计算器</h1>
+    <p>五险一金（一档）+ 个税累计预扣预缴 · 12 个月逐月推算 · 支持逐月调薪</p>
+  </div>
+  <div class="head-tags">
+    <div class="badge"><i></i><span id="ruleTag">2025 年度缴费基数口径</span></div>
+    <div class="badge" id="verBadge" title="当前页面实际载入的文件修改时间；若比你刚改的时间旧，说明浏览器还在用缓存">
+      <span style="color:var(--ink-3)">载入版本</span><span id="verTag" class="num">--</span>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- ==================== 左：参数输入 ==================== -->
+  <section class="panel">
+    <div class="panel-hd">
+      <h2>计算参数</h2>
+      <span class="hint">修改后实时重算</span>
+    </div>
+
+    <div class="form-body">
+
+      <!-- 工资：固定 / 逐月 -->
+      <div class="field">
+        <label for="gross">
+          月税前工资
+          <span class="seg" id="modeSeg">
+            <button type="button" data-mode="fixed" aria-pressed="true">固定月薪</button>
+            <button type="button" data-mode="custom" aria-pressed="false">逐月配置</button>
+          </span>
+        </label>
+
+        <div class="input-wrap" id="grossWrap">
+          <input id="gross" type="number" min="0" step="100" value="20000" />
+          <span class="unit">元</span>
+        </div>
+
+        <div class="salary-panel hide" id="salaryPanel">
+          <div class="month-grid" id="monthGrid"></div>
+          <div class="quick">
+            <span>从</span>
+            <input id="qFrom" type="number" min="1" max="12" value="1" />
+            <span>月到</span>
+            <input id="qTo" type="number" min="1" max="12" value="12" />
+            <input id="qAmt" type="number" min="0" step="100" placeholder="该区间月薪" />
+            <button type="button" id="qApply">填入</button>
+            <button type="button" class="ghost" id="qClear">清空</button>
+          </div>
+          <div class="quick" style="grid-template-columns:1fr auto auto">
+            <span id="salarySum" style="color:var(--ink-3)">年工资合计 --</span>
+            <button type="button" class="ghost" id="qEven">按年总额均摊</button>
+            <button type="button" class="ghost" id="qFromFixed">沿用固定月薪</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="base">
+          社保缴费基数
+          <span class="check"><input id="follow" type="checkbox" checked /><span style="font-size:11.5px">跟随工资</span></span>
+        </label>
+        <div class="input-wrap">
+          <input id="base" type="number" min="0" step="100" value="20000" placeholder="随当月工资" disabled />
+          <span class="unit">元</span>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="hukou">户籍类型 <em>仅影响单位成本</em></label>
+          <select id="hukou">
+            <option value="sz" selected>深户（+1% 地补养老）</option>
+            <option value="non">非深户</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="tier">医保档次</label>
+          <select id="tier">
+            <option value="1" selected>一档（个人 2%）</option>
+            <option value="2">二档（个人 0.5%）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="fundRate">公积金缴存比例 <em>个人=单位</em></label>
+          <div class="input-wrap">
+            <input id="fundRate" type="number" min="0" max="12" step="1" value="5" />
+            <span class="unit">%</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="special">专项附加扣除 <em>每月</em></label>
+          <div class="input-wrap">
+            <input id="special" type="number" min="0" step="100" value="0" />
+            <span class="unit">元</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="threshold">个税起征点 <em>减除费用</em></label>
+        <div class="input-wrap">
+          <input id="threshold" type="number" min="0" step="100" value="5000" />
+          <span class="unit">元/月</span>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+      <div class="sec-title">年终奖（全年一次性奖金）</div>
+
+      <div class="field">
+        <label for="bonus">年终奖金额 <em>税前，填 0 表示没有</em></label>
+        <div class="input-wrap">
+          <input id="bonus" type="number" min="0" step="1000" value="0" placeholder="0" />
+          <span class="unit">元</span>
+        </div>
+      </div>
+      <div class="hint-line">年终奖与工资分开计税，可选「单独计税」或「并入综合所得」，下方会给出两种方案的到手差额。</div>
+
+      <div class="divider"></div>
+
+      <details class="adv">
+        <summary>高级：调整个人缴费比例与基数上下限</summary>
+        <div class="adv-body">
+          <div class="field"><label for="pensionRate">养老个人 %</label><div class="input-wrap"><input id="pensionRate" type="number" step="0.5" value="8" /><span class="unit">%</span></div></div>
+          <div class="field"><label for="medicalRate">医疗个人 %</label><div class="input-wrap"><input id="medicalRate" type="number" step="0.5" value="2" /><span class="unit">%</span></div></div>
+          <div class="field"><label for="unempRate">失业个人 %</label><div class="input-wrap"><input id="unempRate" type="number" step="0.1" value="0.2" /><span class="unit">%</span></div></div>
+          <div class="field"><label for="injuryRate">工伤单位 %</label><div class="input-wrap"><input id="injuryRate" type="number" step="0.1" value="0.4" /><span class="unit">%</span></div></div>
+          <div class="field"><label for="pensionMin">养老基数下限</label><div class="input-wrap"><input id="pensionMin" type="number" step="1" value="4775" /><span class="unit">元</span></div></div>
+          <div class="field"><label for="pensionMax">养老基数上限</label><div class="input-wrap"><input id="pensionMax" type="number" step="1" value="27549" /><span class="unit">元</span></div></div>
+          <div class="field"><label for="medicalMin">医疗基数下限</label><div class="input-wrap"><input id="medicalMin" type="number" step="1" value="6733" /><span class="unit">元</span></div></div>
+          <div class="field"><label for="medicalMax">医疗基数上限</label><div class="input-wrap"><input id="medicalMax" type="number" step="1" value="33666" /><span class="unit">元</span></div></div>
+          <div class="field"><label for="unempMin">失业基数下限</label><div class="input-wrap"><input id="unempMin" type="number" step="1" value="2520" /><span class="unit">元</span></div></div>
+          <div class="field"><label for="unempMax">失业基数上限</label><div class="input-wrap"><input id="unempMax" type="number" step="1" value="43659" /><span class="unit">元</span></div></div>
+          <div class="field full"><label for="fundBase">公积金基数 <em>留空跟随社保基数</em></label><div class="input-wrap"><input id="fundBase" type="number" step="100" placeholder="跟随社保基数" /><span class="unit">元</span></div></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ==================== 右：结果 ==================== -->
+  <div class="result">
+
+    <div class="kpis">
+      <div class="kpi hero" style="--k:#fff">
+        <div class="k">月均到手</div>
+        <div class="v num" id="kNet">--</div>
+        <div class="s" id="kNetSub">全年税后 ÷ 12</div>
+      </div>
+      <div class="kpi" style="--k:var(--tax)">
+        <div class="k">全年个税</div>
+        <div class="v num" id="kTax">--</div>
+        <div class="s" id="kTaxSub">实际税负 --</div>
+      </div>
+      <div class="kpi" style="--k:var(--social)">
+        <div class="k">五险一金个人</div>
+        <div class="v num" id="kSocial">--</div>
+        <div class="s" id="kSocialSub">含公积金，月均</div>
+      </div>
+      <div class="kpi" style="--k:var(--fund)">
+        <div class="k">单位用工成本</div>
+        <div class="v num" id="kCost">--</div>
+        <div class="s" id="kCostSub">工资 + 单位五险一金</div>
+      </div>
+    </div>
+
+    <!-- 全年总览 -->
+    <section class="panel">
+      <div class="panel-hd">
+        <h2>全年总览</h2>
+        <span class="hint" id="sumHint">12 个月累计</span>
+      </div>
+      <div class="table-wrap">
+        <table class="sum-table">
+          <thead>
+            <tr><th>项目</th><th>全年</th><th>月均</th><th>口径 / 归属</th></tr>
+          </thead>
+          <tbody id="sumBody"></tbody>
+        </table>
+      </div>
+      <div class="note">
+        <b>公积金口径</b>：个人缴存 + 单位缴存 <b>全部进入个人账户</b>，100% 归个人，租房、购房、还贷、大病、离职销户都能提取，是真正可支配的钱，
+        因此单独计算「实际年收入 = 到手现金 + 公积金账户」。
+      </div>
+    </section>
+
+    <!-- 12 个月构成 -->
+    <section class="panel">
+      <div class="panel-hd">
+        <h2>每月收入构成</h2>
+        <span class="hint">悬停查看明细</span>
+      </div>
+      <div class="chart-wrap"><div class="chart" id="chart"></div></div>
+      <div class="legend">
+        <span><i class="seg-net"></i>到手工资</span>
+        <span><i class="seg-social"></i>五险一金个人</span>
+        <span><i class="seg-tax"></i>个税</span>
+      </div>
+    </section>
+
+    <!-- 逐月明细 -->
+    <section class="panel">
+      <div class="panel-hd">
+        <h2>个税逐月明细（累计预扣法）</h2>
+        <span class="hint" id="tableHint"></span>
+      </div>
+      <div class="table-wrap">
+        <table id="monthTable">
+          <thead>
+            <tr>
+              <th>月份</th>
+              <th>税前工资</th>
+              <th>五险一金个人</th>
+              <th>本期应纳税额</th>
+              <th>累计应纳税所得额</th>
+              <th>预扣率</th>
+              <th>本月个税</th>
+              <th>本月到手</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot>
+            <tr>
+              <td>合计</td>
+              <td id="tGross">--</td>
+              <td id="tSocial">--</td>
+              <td id="tTaxable">--</td>
+              <td>—</td>
+              <td>—</td>
+              <td class="c-tax" id="tTax">--</td>
+              <td class="c-net" id="tNet">--</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="warn hide" id="warnBox"></div>
+      <div class="note">
+        <b>计算口径</b>：当期应纳税额 = 当月税前工资 − 五险一金个人部分 − 个税起征点 − 专项附加扣除；
+        累计应纳税所得额 = 各月应纳税额累加；本月个税 = 累计应纳税所得额 × 预扣率 − 速算扣除数 − 已预扣税额。
+        调薪后累计额跨档，本月个税会明显上升，属于正常现象。
+      </div>
+    </section>
+
+    <!-- 五险一金拆解 -->
+    <section class="panel">
+      <div class="panel-hd">
+        <h2>五险一金拆解（月）</h2>
+        <span class="hint" id="baseHint"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="ins-table">
+          <thead>
+            <tr><th>项目</th><th>缴费基数</th><th>个人比例</th><th>个人缴纳</th><th>单位比例</th><th>单位缴纳</th></tr>
+          </thead>
+          <tbody id="insBody"></tbody>
+          <tfoot id="insFoot"></tfoot>
+        </table>
+      </div>
+      <div class="note">
+        数据参考：深圳 2025 年 7 月起养老基数 <b>4775 ~ 27549 元</b>；2025 年度医保基数 <b>6733 ~ 33666 元</b>（一档单位 5%、个人 2%，阶段性降费期）；
+        失业基数 <b>2520 ~ 43659 元</b>；生育 0.5%、工伤 0.2%~1.4% 由单位承担。比例或上下限调整后，可在「高级」中直接改。
+      </div>
+    </section>
+
+    <!-- 年终奖计税对比 -->
+    <section class="panel">
+      <div class="panel-hd">
+        <h2>年终奖计税对比</h2>
+        <span class="hint" id="bonusHint">全年一次性奖金</span>
+      </div>
+      <div id="bonusBody"></div>
+      <div class="note">
+        <b>单独计税</b>：年终奖 ÷ 12 对照月度税率表，应纳税额 = 年终奖 × 税率 − 速算扣除数，不占用 5000 起征点、不能扣专项附加扣除（政策延续至 2027 年 12 月 31 日）。
+        <b>并入综合所得</b>：与全年工资合并，按年度税率表计算总税额，再减去工资部分已预扣的税额。
+        <br>两种方式每年只能选一次，通常选税额低的。
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ================= 个税预扣率表 =================
+     综合所得（工资薪金）预扣率表，按「累计应纳税所得额」落档：
+     [上限, 税率%, 速算扣除数]，上限 Infinity 表示最高档 */
+  const TAX_BRACKETS = [
+    [36000, 3, 0],
+    [144000, 10, 2520],
+    [300000, 20, 16920],
+    [420000, 25, 31920],
+    [660000, 30, 52920],
+    [960000, 35, 85920],
+    [Infinity, 45, 181920]
+  ];
+
+  /** 单位侧固定比例（仅用于展示用工成本，与个人到手无关） */
+  const EMPLOYER = {
+    pensionNonSz: 16,   // 非深户养老单位比例
+    pensionSzExtra: 1,  // 深户地方补充养老（单位承担）
+    medical1: 5,        // 一档医疗单位比例（阶段性降费，原 6%）
+    medical2: 1.5,      // 二档医疗单位比例
+    unemployment: 0.8,  // 失业单位比例
+    maternity: 0.5      // 生育单位比例
+  };
+
+  /* 年终奖「单独计税」用的月度税率表：年终奖 ÷ 12 后按此落档
+     [全月应纳税所得额上限, 税率%, 速算扣除数] */
+  const BONUS_BRACKETS = [
+    [3000, 3, 0],
+    [12000, 10, 210],
+    [25000, 20, 1410],
+    [35000, 25, 2660],
+    [55000, 30, 4410],
+    [80000, 35, 7160],
+    [Infinity, 45, 15160]
+  ];
+
+  /* 年终奖「盲区」：区间内多发钱，税后反而更少（跳档临界点）
+     [临界点, 该档税后开始回升的金额] */
+  const BLIND_ZONES = [
+    [36000, 38566.67], [144000, 160500], [300000, 318333.33],
+    [420000, 447500], [660000, 706538.46], [960000, 1120000]
+  ];
+
+  const MONTHS = 12;
+  const $ = (s) => document.querySelector(s);
+  const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
+  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+  /** 金额四舍五入到分，避免浮点尾差 */
+  const r2 = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
+  /** 兜底：任何非有限数值（undefined / NaN / Infinity）都输出占位符，避免界面出现 NaN */
+  const fmt = (v) => (!Number.isFinite(v) ? "—" : (v < 0 ? "-" : "") + Math.abs(v).toLocaleString("zh-CN", {
+    minimumFractionDigits: 2, maximumFractionDigits: 2
+  }));
+  const fmt0 = (v) => (!Number.isFinite(v) ? "—" : Math.round(v).toLocaleString("zh-CN"));
+
+  /** 全局状态：工资模式 fixed | custom */
+  const state = { mode: "fixed" };
+
+  /* ================= 逐月工资输入 ================= */
+
+  /** 初始化 12 个月份输入框（只创建一次，避免重渲染打断输入） */
+  function buildMonthGrid(initial) {
+    const grid = $("#monthGrid");
+    grid.innerHTML = Array.from({ length: MONTHS }, (_, i) => `
+      <div class="month-cell">
+        <span>${i + 1} 月</span>
+        <input type="number" min="0" step="100" data-month="${i}" value="${initial}" aria-label="${i + 1} 月税前工资" />
+      </div>`).join("");
+    grid.querySelectorAll("input").forEach((el) => el.addEventListener("input", refresh));
+  }
+
+  /** 读取 12 个月工资（未填视为 0） */
+  function readMonths() {
+    return Array.from(document.querySelectorAll("#monthGrid input"), (el) => num(el.value));
+  }
+
+  /** 批量写入某区间月薪 */
+  function fillRange(from, to, amount) {
+    const a = clamp(Math.min(from, to), 1, MONTHS);
+    const b = clamp(Math.max(from, to), 1, MONTHS);
+    document.querySelectorAll("#monthGrid input").forEach((el) => {
+      const m = Number(el.dataset.month) + 1;
+      if (m >= a && m <= b) el.value = amount;
+    });
+    refresh();
+  }
+
+  /** 读取全部输入参数 */
+  function readConfig() {
+    const grossFixed = num($("#gross").value);
+    // 逐月模式下取 12 个月输入，固定模式则复制 12 份
+    const grossList = state.mode === "custom" ? readMonths() : Array(MONTHS).fill(grossFixed);
+
+    const follow = $("#follow").checked;
+    const baseFixed = follow ? 0 : num($("#base").value);
+    const tier = $("#tier").value;               // "1" | "2"
+    const fundBaseRaw = $("#fundBase").value.trim();
+
+    return {
+      mode: state.mode,
+      grossFixed,
+      grossList,
+      follow,
+      baseFixed,                                  // 关闭跟随时使用的固定社保基数
+      tier,
+      hukou: $("#hukou").value,                   // "sz" | "non"
+      fundRate: clamp(num($("#fundRate").value), 0, 12), // 公积金个人=单位比例 %
+      special: num($("#special").value),          // 每月专项附加扣除
+      threshold: num($("#threshold").value),      // 个税起征点（月）
+      // 个人比例（%）
+      pensionRate: num($("#pensionRate").value),
+      medicalRate: tier === "1" ? num($("#medicalRate").value) : 0.5,
+      unempRate: num($("#unempRate").value),
+      injuryRate: num($("#injuryRate").value),
+      // 各险种基数上下限
+      pensionMin: num($("#pensionMin").value),
+      pensionMax: num($("#pensionMax").value),
+      medicalMin: num($("#medicalMin").value),
+      medicalMax: num($("#medicalMax").value),
+      unempMin: num($("#unempMin").value),
+      unempMax: num($("#unempMax").value),
+      fundBase: fundBaseRaw === "" ? null : num(fundBaseRaw),
+      bonus: Math.max(0, num($("#bonus").value))  // 年终奖（税前）
+    };
+  }
+
+  /**
+   * 单月五险一金：按各险种自身上下限分别夹取基数
+   * 深圳各险种基数区间不同，必须分开算，不能共用一个基数
+   * @returns { personal, employer, bases } 单位：元
+   */
+  function monthInsurance(cfg, gross) {
+    const baseInput = cfg.follow ? gross : cfg.baseFixed;
+    const pBase = clamp(baseInput, cfg.pensionMin, cfg.pensionMax);
+    const mBase = clamp(baseInput, cfg.medicalMin, cfg.medicalMax);
+    const uBase = clamp(baseInput, cfg.unempMin, cfg.unempMax);
+    const fBase = clamp(cfg.fundBase === null ? baseInput : cfg.fundBase, cfg.unempMin, cfg.unempMax);
+
+    const pension = r2(pBase * cfg.pensionRate / 100);
+    const medical = r2(mBase * cfg.medicalRate / 100);
+    const unemp = r2(uBase * cfg.unempRate / 100);
+    const fund = r2(fBase * cfg.fundRate / 100);
+
+    const pensionEmployer = r2(pBase * ((cfg.hukou === "sz"
+      ? EMPLOYER.pensionNonSz + EMPLOYER.pensionSzExtra
+      : EMPLOYER.pensionNonSz) / 100));
+    const medicalEmployer = r2(mBase * (cfg.tier === "1" ? EMPLOYER.medical1 : EMPLOYER.medical2) / 100);
+    const unempEmployer = r2(uBase * EMPLOYER.unemployment / 100);
+    const maternityEmployer = r2(mBase * EMPLOYER.maternity / 100);
+    // 工伤以「本单位职工工资总额」为基数，不设上下限
+    const injuryEmployer = r2(gross * cfg.injuryRate / 100);
+
+    return {
+      bases: { pension: pBase, medical: mBase, unemp: uBase, fund: fBase, injury: gross },
+      personal: {
+        pension, medical, unemp, fund,
+        total: r2(pension + medical + unemp + fund)
+      },
+      employer: {
+        pension: pensionEmployer, medical: medicalEmployer, unemp: unempEmployer,
+        maternity: maternityEmployer, injury: injuryEmployer, fund,
+        total: r2(pensionEmployer + medicalEmployer + unempEmployer + maternityEmployer + injuryEmployer + fund)
+      }
+    };
+  }
+
+  /**
+   * 核心计算：逐月五险一金 → 累计预扣个税 → 到手
+   * 说明：五险一金个人部分从税前工资中扣除，不计入应纳税所得额
+   */
+  function calc(cfg) {
+    const rows = [];
+    let cumTaxable = 0, cumTax = 0, prevRate = -1;
+    const warns = new Set();
+    // 年度累计（用于汇总与月均展示）
+    // 注意：personal 必须含 total 字段，否则下面按 key 累加时 total 永远 undefined，展示出来就是 NaN
+    const sum = {
+      gross: 0, social: 0, tax: 0, net: 0,
+      personal: { pension: 0, medical: 0, unemp: 0, fund: 0, total: 0 },
+      employer: { pension: 0, medical: 0, unemp: 0, maternity: 0, injury: 0, fund: 0, total: 0 },
+      bases: { pensionMin: Infinity, pensionMax: -Infinity, medicalMin: Infinity, medicalMax: -Infinity,
+               unempMin: Infinity, unempMax: -Infinity, fundMin: Infinity, fundMax: -Infinity }
+    };
+
+    for (let i = 0; i < MONTHS; i++) {
+      const gross = cfg.grossList[i];
+      const ins = monthInsurance(cfg, gross);
+
+      // 基数区间提示：只在有工资的月份统计
+      if (gross > 0) {
+        const b = ins.bases;
+        sum.bases.pensionMin = Math.min(sum.bases.pensionMin, b.pension);
+        sum.bases.pensionMax = Math.max(sum.bases.pensionMax, b.pension);
+        sum.bases.medicalMin = Math.min(sum.bases.medicalMin, b.medical);
+        sum.bases.medicalMax = Math.max(sum.bases.medicalMax, b.medical);
+        sum.bases.unempMin = Math.min(sum.bases.unempMin, b.unemp);
+        sum.bases.unempMax = Math.max(sum.bases.unempMax, b.unemp);
+        sum.bases.fundMin = Math.min(sum.bases.fundMin, b.fund);
+        sum.bases.fundMax = Math.max(sum.bases.fundMax, b.fund);
+        // 基数被上下限夹取时给出提示
+        const rawBase = cfg.follow ? gross : cfg.baseFixed;
+        if (rawBase > 0 && rawBase < cfg.pensionMin) warns.add(`${i + 1} 月缴费基数 ${fmt0(rawBase)} 低于养老下限，已按 ${fmt0(cfg.pensionMin)} 计算`);
+        if (rawBase > cfg.pensionMax) warns.add(`${i + 1} 月缴费基数 ${fmt0(rawBase)} 高于养老上限，已按 ${fmt0(cfg.pensionMax)} 计算`);
+      }
+
+      // 当期（本月）应纳税额，可为负，负数月份不计税并自动结转
+      const curTaxable = r2(gross - ins.personal.total - cfg.threshold - cfg.special);
+      cumTaxable = r2(cumTaxable + curTaxable);
+      const base = Math.max(0, cumTaxable);
+
+      // 落档
+      let rate = 3, quick = 0;
+      for (let k = 0; k < TAX_BRACKETS.length; k++) {
+        const [cap, rt, qd] = TAX_BRACKETS[k];
+        if (base <= cap) { rate = rt; quick = qd; break; }
+      }
+      const cumTaxDue = base <= 0 ? 0 : r2(base * rate / 100 - quick);
+      // 本月应扣 = 累计应纳税额 − 已预扣，负值归零（多扣不清退，在年度汇算处理）
+      const tax = Math.max(0, r2(cumTaxDue - cumTax));
+      cumTax = r2(cumTax + tax);
+
+      const net = r2(gross - ins.personal.total - tax);
+      rows.push({
+        m: i + 1, gross, social: ins.personal.total, curTaxable, cumTaxable,
+        rate, quick, tax, net,
+        jump: prevRate !== -1 && rate > prevRate,
+        changed: i > 0 && gross !== cfg.grossList[i - 1]
+      });
+      prevRate = rate;
+
+      sum.gross = r2(sum.gross + gross);
+      sum.social = r2(sum.social + ins.personal.total);
+      sum.tax = r2(sum.tax + tax);
+      sum.net = r2(sum.net + net);
+      Object.keys(sum.personal).forEach((k) => { sum.personal[k] = r2(sum.personal[k] + ins.personal[k]); });
+      Object.keys(ins.employer).forEach((k) => { sum.employer[k] = r2(sum.employer[k] + ins.employer[k]); });
+    }
+
+    /** 年终奖两种计税方式对比
+     *  - 单独计税：奖金 ÷ 12 落月度税率表，税额 = 奖金 × 税率 − 速算扣除数
+     *    （不享受起征点与专项附加扣除）
+     *  - 并入综合所得：奖金计入年度综合所得，按年度税率表算总税额，再减去工资已预扣额
+     *  cumTaxable 为 12 月末的累计应纳税所得额，即「年综合所得 − 6 万 − 年五险一金 − 年专项附加」
+     */
+    let bonusInfo = null;
+    if (cfg.bonus > 0) {
+      // 单独计税
+      const per = cfg.bonus / 12;
+      let bRate = 3, bQuick = 0;
+      for (let k = 0; k < BONUS_BRACKETS.length; k++) {
+        const [cap, rt, qd] = BONUS_BRACKETS[k];
+        if (per <= cap) { bRate = rt; bQuick = qd; break; }
+      }
+      const taxSingle = r2(cfg.bonus * bRate / 100 - bQuick);
+
+      // 并入综合所得（年度汇算口径）
+      const mergeTaxable = Math.max(0, r2(cumTaxable + cfg.bonus));
+      let mRate = 3, mQuick = 0;
+      for (let k = 0; k < TAX_BRACKETS.length; k++) {
+        const [cap, rt, qd] = TAX_BRACKETS[k];
+        if (mergeTaxable <= cap) { mRate = rt; mQuick = qd; break; }
+      }
+      const mergeTotalTax = mergeTaxable <= 0 ? 0 : r2(mergeTaxable * mRate / 100 - mQuick);
+      // 并入后需补缴的增量（工资部分已按累计预扣缴了 cumTax）
+      const taxMerge = Math.max(0, r2(mergeTotalTax - cumTax));
+
+      // 全年到手 = 工资到手合计 + 奖金 − 奖金对应税额
+      const netSingle = r2(sum.net + cfg.bonus - taxSingle);
+      const netMerge = r2(sum.net + cfg.bonus - taxMerge);
+      // 盲区：多发 1 元反而少拿
+      const blind = BLIND_ZONES.find(([lo, hi]) => cfg.bonus > lo && cfg.bonus <= hi) || null;
+
+      bonusInfo = {
+        bonus: cfg.bonus, per, bRate, taxSingle, netSingle,
+        mRate, mergeTaxable, mergeTotalTax, taxMerge, netMerge,
+        best: netSingle >= netMerge ? "single" : "merge",
+        diff: r2(Math.abs(netSingle - netMerge)),
+        totalIncome: r2(sum.gross + cfg.bonus),
+        blind
+      };
+    }
+
+    return {
+      cfg, rows, warn: Array.from(warns), bonusInfo,
+      personal: sum.personal,               // 年度合计
+      employer: sum.employer,
+      bases: sum.bases,
+      totals: {
+        totalGross: sum.gross,
+        totalSocial: sum.social,
+        totalTax: sum.tax,
+        totalNet: sum.net,
+        totalEmployer: sum.employer.total,
+        grossList: cfg.grossList
+      }
+    };
+  }
+
+  /* ================= 渲染 ================= */
+  function render(res) {
+    const { cfg, rows, totals } = res;
+    const avg = (v) => v / MONTHS;
+
+    // 卡片单位必须写清楚「月 / 年」，否则逐月模式下容易误读成单月数
+    $("#kNet").innerHTML = fmt(r2(totals.totalNet / MONTHS)) + '<small>元/月</small>';
+    $("#kNetSub").textContent = `全年税后 ${fmt0(totals.totalNet)} 元${res.bonusInfo ? "（不含年终奖）" : ""}`;
+    $("#kTax").innerHTML = fmt(totals.totalTax) + '<small>元/年</small>';
+    $("#kTaxSub").textContent = totals.totalGross > 0
+      ? `实际税负 ${(totals.totalTax / totals.totalGross * 100).toFixed(2)}%${res.bonusInfo ? "（不含年终奖）" : ""}`
+      : "—";
+    $("#kSocial").innerHTML = fmt(r2(avg(totals.totalSocial))) + '<small>元/月</small>';
+    $("#kSocialSub").textContent = `全年 ${fmt0(totals.totalSocial)} 元`;
+    const monthlyCost = r2(cfg.grossList.reduce((a, b) => a + b, 0) / MONTHS + avg(res.employer.total));
+    $("#kCost").innerHTML = fmt(monthlyCost) + '<small>元/月</small>';
+    $("#kCostSub").textContent = `单位另付 ${fmt0(avg(res.employer.total))} 元/月`;
+
+    // ---- 全年总览 ----
+    renderSummary(res);
+
+    // ---- 逐月表格 ----
+    const tbody = document.querySelector("#monthTable tbody");
+    tbody.innerHTML = rows.map((r) => {
+      const cls = [r.jump ? "jump" : "", r.changed ? "chg" : ""].filter(Boolean).join(" ");
+      return `<tr${cls ? ` class="${cls}"` : ""}>
+        <td>${r.m} 月</td>
+        <td>${fmt(r.gross)}</td>
+        <td class="c-social">${fmt(r.social)}</td>
+        <td>${fmt(Math.max(0, r.curTaxable))}</td>
+        <td>${fmt(Math.max(0, r.cumTaxable))}</td>
+        <td>${r.rate}%</td>
+        <td class="c-tax">${fmt(r.tax)}</td>
+        <td class="c-net">${fmt(r.net)}</td>
+      </tr>`;
+    }).join("");
+
+    $("#tGross").textContent = fmt(totals.totalGross);
+    $("#tSocial").textContent = fmt(totals.totalSocial);
+    $("#tTaxable").textContent = fmt(Math.max(0, rows[MONTHS - 1].cumTaxable));
+    $("#tTax").textContent = fmt(totals.totalTax);
+    $("#tNet").textContent = fmt(totals.totalNet);
+    $("#tableHint").textContent = `年度合计 · 到手率 ${(totals.totalNet / (totals.totalGross || 1) * 100).toFixed(1)}%`;
+
+    // ---- 图表 ----
+    const max = Math.max(...rows.map((r) => r.gross), 1);
+    $("#chart").innerHTML = rows.map((r) => {
+      const hNet = r.net / max * 100, hSocial = r.social / max * 100, hTax = Math.max(r.tax, 0) / max * 100;
+      return `<div class="bar-col">
+        <div class="bar-stack">
+          <i class="seg-tax" style="height:${hTax}%"></i>
+          <i class="seg-social" style="height:${hSocial}%"></i>
+          <i class="seg-net" style="height:${hNet}%"></i>
+        </div>
+        <div class="m">${r.m}月</div>
+        <div class="tip">
+          税前 ${fmt0(r.gross)}<br>
+          到手 <b>${fmt0(r.net)}</b><br>
+          五险一金 ${fmt0(r.social)} · 个税 ${fmt0(r.tax)}
+        </div>
+      </div>`;
+    }).join("");
+
+    // ---- 五险一金拆解（年合计 ÷ 12 的月均） ----
+    const p = res.personal, e = res.employer, b = res.bases;
+    /** 基数区间文案：全年一致显示单值，逐月变化显示区间 */
+    const baseText = (lo, hi) => (lo === Infinity ? "—" : (lo === hi ? fmt0(lo) : `${fmt0(lo)}~${fmt0(hi)}`));
+    const items = [
+      ["养老保险", baseText(b.pensionMin, b.pensionMax), cfg.pensionRate, avg(p.pension),
+        (cfg.hukou === "sz" ? 17 : 16), avg(e.pension)],
+      ["医疗保险（" + (cfg.tier === "1" ? "一档" : "二档") + "）", baseText(b.medicalMin, b.medicalMax), cfg.medicalRate, avg(p.medical),
+        cfg.tier === "1" ? EMPLOYER.medical1 : EMPLOYER.medical2, avg(e.medical)],
+      ["失业保险", baseText(b.unempMin, b.unempMax), cfg.unempRate, avg(p.unemp), EMPLOYER.unemployment, avg(e.unemp)],
+      ["工伤保险", baseText(b.unempMin, b.unempMax), 0, 0, cfg.injuryRate, avg(e.injury)],
+      ["生育保险", baseText(b.medicalMin, b.medicalMax), 0, 0, EMPLOYER.maternity, avg(e.maternity)],
+      ["住房公积金", baseText(b.fundMin, b.fundMax), cfg.fundRate, avg(p.fund), cfg.fundRate, avg(e.fund)]
+    ];
+    $("#insBody").innerHTML = items.map(([name, base, pr, pv, er, ev]) => `
+      <tr>
+        <td>${name}</td>
+        <td class="muted">${base}</td>
+        <td>${pr ? pr + "%" : "—"}</td>
+        <td>${pv ? fmt(pv) : "—"}</td>
+        <td>${er ? er + "%" : "—"}</td>
+        <td class="muted">${ev ? fmt(ev) : "—"}</td>
+      </tr>`).join("");
+    $("#insFoot").innerHTML = `
+      <tr>
+        <td>合计</td><td>—</td><td>—</td>
+        <td class="c-social">${fmt(avg(p.total))}</td><td>—</td>
+        <td>${fmt(avg(e.total))}</td>
+      </tr>`;
+    $("#baseHint").textContent = cfg.mode === "custom" && b.pensionMin !== b.pensionMax
+      ? "基数随当月工资浮动，已按各险种上下限夹取"
+      : `按工资 ${fmt0(cfg.follow ? cfg.grossList[0] : cfg.baseFixed)} 元夹取基数`;
+
+    // ---- 年终奖对比 ----
+    renderBonus(res);
+
+    // ---- 提示 ----
+    const warnBox = $("#warnBox");
+    if (res.warn.length) {
+      warnBox.classList.remove("hide");
+      warnBox.innerHTML = res.warn.slice(0, 6).map((w) => "· " + w).join("<br>")
+        + (res.warn.length > 6 ? `<br>· 其余 ${res.warn.length - 6} 个月份同理` : "");
+    } else {
+      warnBox.classList.add("hide");
+    }
+  }
+
+  /**
+   * 渲染「全年总览」表：税前 / 税后 / 个税 / 公积金账户
+   * 关键口径：公积金个人 + 单位全额进个人账户，100% 归个人且可提取
+   */
+  function renderSummary(res) {
+    const { cfg, totals } = res;
+    const bonus = cfg.bonus || 0;
+    // 年终奖采用「更划算」那一种方案的税额计入总税负
+    const bonusTax = res.bonusInfo
+      ? (res.bonusInfo.best === "single" ? res.bonusInfo.taxSingle : res.bonusInfo.taxMerge)
+      : 0;
+    const annualGross = r2(totals.totalGross + bonus);        // 全年税前（工资 + 年终奖）
+    const annualTax = r2(totals.totalTax + bonusTax);          // 全年个税
+    const annualNet = r2(totals.totalNet + bonus - bonusTax);  // 全年到手现金
+    const fundSelf = res.personal.fund;                        // 公积金个人部分（年）
+    const fundEmp = res.employer.fund;                         // 公积金单位部分（年）
+    const fundAll = r2(fundSelf + fundEmp);                    // 公积金个人账户入账合计
+    const withFund = r2(annualNet + fundAll);                  // 到手 + 可提取公积金
+
+    /** 表格行；monthAt 为月均值，传 null 表示该行没有月均概念（如一次性年终奖） */
+    const row = (label, year, note, cls, monthAt = year / MONTHS) => `
+      <tr${cls ? ` class="${cls}"` : ""}>
+        <td>${label}</td>
+        <td>${fmt(year)}</td>
+        <td>${monthAt === null ? "—" : fmt(r2(monthAt))}</td>
+        <td>${note}</td>
+      </tr>`;
+
+    const incomeNote = bonus > 0
+      ? `工资 ${fmt0(totals.totalGross)} + 年终奖 ${fmt0(bonus)}`
+      : `12 个月工资合计`;
+    const taxNote = bonus > 0
+      ? `工资 ${fmt0(totals.totalTax)} + 年终奖 ${fmt0(bonusTax)}`
+      : "工资薪金累计预扣";
+    const socialNote = `养老 ${fmt0(res.personal.pension)} · 医疗 ${fmt0(res.personal.medical)} · 失业 ${fmt0(res.personal.unemp)} · 公积金 ${fmt0(fundSelf)}`;
+
+    $("#sumBody").innerHTML = [
+      row("全年税前收入", annualGross, incomeNote, "hl"),
+      // 年终奖行固定展示，没有奖金时显示 0，避免表格随输入跳动
+      row("其中：年终奖（税前）", bonus,
+        bonus > 0
+          ? `<span class="pill own">${res.bonusInfo.best === "single" ? "单独计税" : "并入综合"}</span>个税 ${fmt0(bonusTax)}，实发 ${fmt0(r2(bonus - bonusTax))}`
+          : "本年无年终奖", "", null),
+      row("全年个税", annualTax, taxNote),
+      row("全年五险一金（个人）", totals.totalSocial, socialNote),
+      row("全年到手（现金）", annualNet,
+        bonus > 0 ? "工资到手 + 年终奖 − 年终奖个税" : "扣除五险一金与个税后的实发合计", "hl"),
+      row("公积金个人账户", fundAll,
+        `<span class="pill own">全额归个人</span>个人 ${fmt0(fundSelf)} + 单位 ${fmt0(fundEmp)}，可提取`, ""),
+      row("实际年收入（到手 + 公积金）", withFund, "现金 + 可提取的公积金，衡量真实可支配水平", "hl")
+    ].join("");
+
+    $("#sumHint").textContent = bonus > 0 ? "含年终奖，按更优计税方案" : "12 个月累计";
+  }
+
+  /**
+   * 渲染年终奖计税对比卡片
+   * 展示两种方案的税额、全年到手额，并标出更优方案与盲区提醒
+   */
+  function renderBonus(res) {
+    const info = res.bonusInfo;
+    const body = $("#bonusBody");
+    const hint = $("#bonusHint");
+
+    if (!info) {
+      hint.textContent = "全年一次性奖金";
+      body.innerHTML = `<div class="bonus-empty">在左侧填写「年终奖金额」后，这里会对比「单独计税」与「并入综合所得」两种方案的到手差额</div>`;
+      return;
+    }
+
+    hint.textContent = `与工资合并后年收入 ${fmt0(info.totalIncome)} 元`;
+    const singleBest = info.best === "single";
+    const card = (best, title, tax, rateText, net, sub) => `
+      <div class="bonus-card${best ? " best" : ""}">
+        <div class="bc-head">
+          <span class="bc-title">${title}</span>
+          ${best ? '<span class="bc-tag">更划算</span>' : ""}
+        </div>
+        <div class="bonus-row"><span>年终奖应纳税额</span><b class="${best ? "hot" : ""}">${fmt(tax)} 元</b></div>
+        <div class="bonus-row"><span>适用税率</span><b>${rateText}</b></div>
+        <div class="bonus-row"><span>全年到手合计</span><b class="${best ? "good" : ""}">${fmt(net)} 元</b></div>
+        <div class="bonus-row" style="font-size:11.5px"><span>${sub}</span><span></span></div>
+      </div>`;
+
+    body.innerHTML = `
+      <div class="bonus-grid">
+        ${card(singleBest, "单独计税", info.taxSingle,
+          `${info.bRate}%（${fmt0(info.per)} 元/月）`, info.netSingle,
+          "不占 5000 起征点")}
+        ${card(!singleBest, "并入综合所得", info.taxMerge,
+          `${info.mRate}%（年度税率表）`, info.netMerge,
+          `年度应纳税所得额 ${fmt0(info.mergeTaxable)} 元`)}
+      </div>
+      ${info.blind
+        ? `<div class="bonus-alert">⚠️ <b>年终奖盲区</b>：金额落在 ${fmt0(info.blind[0])} ~ ${fmt0(info.blind[1])} 元之间，
+             多发钱反而到手更少。建议把奖金调到 <b>${fmt0(info.blind[0])}</b> 元以内，或直接超过 <b>${fmt0(info.blind[1])}</b> 元。</div>`
+        : ""}
+      <div class="bonus-note"><span style="font-size:12px;color:var(--ink-3)">
+        两种方式相差 <b style="color:var(--tax)">${fmt(info.diff)} 元</b>，建议选「${singleBest ? "单独计税" : "并入综合所得"}」。
+      </span></div>`;
+  }
+
+  /* ================= 交互 ================= */
+  function refresh() {
+    // 跟随工资时同步基数输入框：逐月模式下各月基数不同，留空用 placeholder 说明
+    if ($("#follow").checked) {
+      $("#base").value = state.mode === "custom" ? "" : num($("#gross").value);
+    }
+    const cfg = readConfig();
+    render(calc(cfg));
+
+    // 逐月模式下同步年工资合计
+    const sumEl = $("#salarySum");
+    if (sumEl) sumEl.textContent = `年工资合计 ${fmt0(cfg.grossList.reduce((a, b) => a + b, 0))} 元`;
+
+    persist(cfg);
+  }
+
+  /** 模式切换：固定月薪 ↔ 逐月配置 */
+  function setMode(mode) {
+    state.mode = mode;
+    document.querySelectorAll("#modeSeg button").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.mode === mode));
+    });
+    const custom = mode === "custom";
+    $("#grossWrap").classList.toggle("hide", custom);
+    $("#salaryPanel").classList.toggle("hide", !custom);
+    // 首次进入逐月模式时，用当前固定月薪填充 12 个月
+    if (custom) {
+      const hasValue = readMonths().some((v) => v > 0);
+      if (!hasValue) {
+        const v = num($("#gross").value);
+        document.querySelectorAll("#monthGrid input").forEach((el) => { el.value = v; });
+      }
+    }
+    refresh();
+  }
+
+  /** 持久化输入，下次打开还原 */
+  function persist(cfg) {
+    try {
+      localStorage.setItem("sz-salary-cfg-v2", JSON.stringify({
+        mode: cfg.mode,
+        grossFixed: cfg.grossFixed,
+        months: cfg.grossList,
+        hukou: cfg.hukou,
+        tier: cfg.tier,
+        follow: cfg.follow,
+        baseFixed: cfg.baseFixed,
+        fundRate: cfg.fundRate,
+        special: cfg.special,
+        threshold: cfg.threshold,
+        pensionRate: cfg.pensionRate,
+        unempRate: cfg.unempRate,
+        injuryRate: cfg.injuryRate,
+        pensionMin: cfg.pensionMin, pensionMax: cfg.pensionMax,
+        medicalMin: cfg.medicalMin, medicalMax: cfg.medicalMax,
+        unempMin: cfg.unempMin, unempMax: cfg.unempMax,
+        bonus: cfg.bonus
+      }));
+    } catch (_) { /* 隐私模式下忽略 */ }
+  }
+
+  /* ================= 初始化 ================= */
+  buildMonthGrid(num($("#gross").value));
+
+  // 医保档次切换：同步个人医疗比例（须在通用 change 监听之前注册）
+  $("#tier").addEventListener("change", (ev) => {
+    $("#medicalRate").value = ev.target.value === "1" ? 2 : 0.5;
+  });
+  $("#follow").addEventListener("change", (ev) => {
+    $("#base").disabled = ev.target.checked;
+  });
+  // 数字框走 input（实时重算），勾选/下拉走 change
+  document.querySelectorAll('input[type="number"],input[type="text"]')
+    .forEach((el) => el.addEventListener("input", refresh));
+  document.querySelectorAll('input[type="checkbox"],select')
+    .forEach((el) => el.addEventListener("change", refresh));
+
+  // 模式切换
+  $("#modeSeg").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-mode]");
+    if (btn) setMode(btn.dataset.mode);
+  });
+
+  // 区间批量填入 / 清空 / 均摊 / 沿用固定月薪
+  $("#qApply").addEventListener("click", () => {
+    fillRange(num($("#qFrom").value) || 1, num($("#qTo").value) || MONTHS, num($("#qAmt").value));
+  });
+  $("#qClear").addEventListener("click", () => {
+    document.querySelectorAll("#monthGrid input").forEach((el) => { el.value = 0; });
+    refresh();
+  });
+  $("#qEven").addEventListener("click", () => {
+    // 按年工资总额均摊到 12 个月，便于反推「到手一样」所需月薪
+    const total = num($("#qAmt").value);
+    if (!total) return;
+    const each = Math.round(total / MONTHS);
+    document.querySelectorAll("#monthGrid input").forEach((el) => { el.value = each; });
+    refresh();
+  });
+  $("#qFromFixed").addEventListener("click", () => {
+    const v = num($("#gross").value);
+    document.querySelectorAll("#monthGrid input").forEach((el) => { el.value = v; });
+    refresh();
+  });
+
+  /** 恢复上次输入（同源 localStorage） */
+  (function restore() {
+    let c;
+    try { c = JSON.parse(localStorage.getItem("sz-salary-cfg-v2") || "null"); } catch (_) { return; }
+    if (!c) return;
+    const ids = ["fundRate", "special", "threshold", "pensionRate", "unempRate", "injuryRate",
+                 "pensionMin", "pensionMax", "medicalMin", "medicalMax", "unempMin", "unempMax",
+                 "bonus"];
+    ids.forEach((k) => { if (c[k] !== undefined && c[k] !== null) $("#" + k).value = c[k]; });
+    if (typeof c.grossFixed === "number") $("#gross").value = c.grossFixed;
+    if (c.hukou) $("#hukou").value = c.hukou;
+    if (c.tier) { $("#tier").value = c.tier; $("#medicalRate").value = c.tier === "1" ? 2 : 0.5; }
+    if (typeof c.follow === "boolean") { $("#follow").checked = c.follow; $("#base").disabled = c.follow; }
+    if (typeof c.baseFixed === "number" && !c.follow) $("#base").value = c.baseFixed;
+    // 逐月工资
+    if (Array.isArray(c.months) && c.months.length === MONTHS) {
+      document.querySelectorAll("#monthGrid input").forEach((el, i) => { el.value = c.months[i] ?? 0; });
+    }
+    state.mode = c.mode === "custom" ? "custom" : "fixed";
+    document.querySelectorAll("#modeSeg button").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.mode === state.mode));
+    });
+    $("#grossWrap").classList.toggle("hide", state.mode === "custom");
+    $("#salaryPanel").classList.toggle("hide", state.mode !== "custom");
+  })();
+
+  /** 顶部显示文件实际修改时间：用于判断浏览器是否还在用旧缓存
+   *  若这里的时间比本地文件新修改时间旧，说明页面没重新载入（Cmd+Shift+R 强刷） */
+  (function showVersion() {
+    const el = $("#verTag");
+    if (!el) return;
+    const d = new Date(document.lastModified);
+    el.textContent = isNaN(d.getTime())
+      ? "未知"
+      : d.toLocaleString("zh-CN", { hour12: false }).replace(/\//g, "-");
+  })();
+
+  refresh();
+})();
+</script>
+</body>
+</html>
